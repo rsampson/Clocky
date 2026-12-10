@@ -62,6 +62,10 @@ Persistent settings (Wi-Fi SSID/password, alarm hour/minute, `activeDays`, time 
 
 `DEBUG_ESP_OOM` and the IRAM/2nd-heap MMU option are required build flags on ESP8266 when using `AsyncWebServer` — see the `#error`/`#warning` guards at the top of `Clocky.cpp` and the corresponding `build_flags` in `platformio.ini`.
 
+## Hardware testing rules
+
+- Clocky's piezo resonates around 3 kHz; keep alarm tunes within `BEEPER_MIN_HZ`–`BEEPER_MAX_HZ` (1500–3000 Hz, in `src/config.h`).
+
 ## Repository layout note
 
 `platformio.ini`, `include/`, `lib/`, `test/` live at the repo root; actual firmware source is under `src/`. `hardware/` holds the KiCad PCB project (`Clocky.kicad_sch`/`.kicad_pcb`, a project-local footprint library `Clocky.pretty/`, logo artwork) and JLCPCB fab outputs under `hardware/manufacturing/jlcpcb/` (gerbers, BOM, and `JLCPCB-fabrication-instructions.md` with the order-form settings for the current board rev); keep the pin assignments in `src/config.h` consistent with the schematic. `src/.gitignore` is a leftover from the pre-PlatformIO layout (generic C++ object-file patterns) and is largely redundant with the root `.gitignore`, which also excludes `.pio/`, `src/build/` (stale Arduino-IDE build output), and `compile_commands.json`.

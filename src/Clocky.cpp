@@ -367,7 +367,6 @@ void updateOledDisplay(void) {
     case MODE_STOCKS:              // stock-index mode: Dow / S&P 500 / Nasdaq
     case MODE_WEATHER:             // weather mode: today's forecast, high and low
       digitalWrite(ledPin, LOW);  // turn on the night lite
-      display.stopscroll();
       // Stock or weather mode without fresh data: right after entering it (while the
       // first fetch is pending) show a placeholder, so the mode change is
       // visible at once; after that (WiFi down, fetch failed, data gone
@@ -393,13 +392,9 @@ void updateOledDisplay(void) {
       // (it's silenced by a touch, which steps on to desk-clock mode). The
       // hourly chime is already prevented from ringing in sleep mode by the
       // currentMode() != MODE_SLEEP guard in runAlarm().
-      display.clearDisplay();
-      //display.setTextColor(SSD1306_WHITE);
-      //display.invertDisplay(false);
-      display.setFont(&FreeSans12pt7b);
-      display.setCursor(3, 16);
-      sprintf(buf, "      .");
-      display.startscrollright(0x00, 0x0F);  // small scrolling dot as an "I'm still alive" indicator
+      // One centre pixel, a second on and a second off, as an "I'm still alive" indicator.
+      if (second() % 2 == 0) display.drawPixel(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, SSD1306_WHITE);
+      buf[0] = '\0';  // nothing left to print
       break;
   }
   display.print(buf);

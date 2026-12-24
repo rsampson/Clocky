@@ -4,6 +4,10 @@ A simple desk clock for the ESP8266 / ESP32 with a web interface for configurati
 
 <img src="src/images/hardware-photo.jpg" alt="Clocky hardware in its enclosure, showing the OLED time display, touch pad, and status LED" width="360">
 
+<img src="src/images/enclosure-render.png" alt="3D rendering of the printable Clocky enclosure, showing the screen window, beeper grill, and the touch end of the circuit board at the front" width="480">
+
+*3D rendering of the printable enclosure. The STL and 3MF files are in [`hardware/`](hardware/).*
+
 ## Features
 
 - Synchronizes time over NTP and automatically corrects for daylight saving time.

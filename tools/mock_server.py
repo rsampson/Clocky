@@ -46,6 +46,11 @@ state = {
     "activeDays": 0x7F,
     "ssid": "SquirrelNet",
     "apMode": False,
+    "stocks": [  # name, price, previous close; the clock omits this unless it has fresh prices
+        {"n": "Dow", "p": 44250.5, "c": 44010.2},
+        {"n": "S&P", "p": 6012.3, "c": 6031.8},
+        {"n": "Nasdaq", "p": 19480.7, "c": 19355.1},
+    ],
     "weather": {"d": "Partly sunny", "hi": 72, "lo": 55},  # the clock omits this unless it has a fresh forecast
     "log": [],
 }

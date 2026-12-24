@@ -62,7 +62,7 @@ class TouchPad {
     uint8_t pressPercent = 35;    // touched when filtered > baseline * (1 + pressPercent/100) ...
     uint8_t confirmChecks = 15;   // ... for this many readings in a row (~45 ms: rejects Wi-Fi bursts, taps last 150+ ms)
     uint8_t releasePercent = 8;   // released when filtered < baseline * (1 + releasePercent/100)
-    uint8_t baselineShift = 10;   // baseline rises toward untouched readings by 1/2^shift per reading (~3 s); falls 16x faster
+    uint8_t baselineShift = 10;   // baseline rises toward untouched readings by 1/2^shift per reading (~3 s); falls by 1/16 per reading (64x faster at shift 10)
     uint8_t stuckChecks = 12;     // this many timeouts in a row => stuck() (real touches: <= 5); kept < confirmChecks
     uint32_t relearnMs = 30000;   // filtered above the release level this long => it becomes the baseline
   };

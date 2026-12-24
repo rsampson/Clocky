@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Clocky — a desk clock firmware for ESP8266 (ESP12-F, board id `esp12e`) or ESP32 (Wemos Lolin32), built with PlatformIO / Arduino framework. It syncs time over NTP with DST correction, drives a 128x32 SSD1306 OLED, chimes hourly and on a settable alarm via a piezo beeper, has a capacitive touch pad (no physical button) for stepping through its four display modes (desk clock → stock indexes → weather → sleep), shows the Dow / S&P 500 / Nasdaq in stock mode (fetched over HTTPS from Yahoo Finance), shows today's forecast with high/low in weather mode (Open-Meteo), and serves a custom web dashboard (via `ESPAsyncWebServer` + a JSON REST API, embedded HTML/CSS/JS — no ESPUI) for Wi-Fi credentials, time zone, alarm, and OTA firmware updates.
+Clocky — a desk clock firmware for ESP8266 (ESP12-F, board id `esp12e`), built with PlatformIO / Arduino framework. The source also has ESP32 branches (Wemos Lolin32), but `platformio.ini` defines no ESP32 environment. It syncs time over NTP with DST correction, drives a 128x32 SSD1306 OLED, chimes hourly and on a settable alarm via a piezo beeper, has a capacitive touch pad (no physical button) for stepping through its four display modes (desk clock → stock indexes → weather → sleep), shows the Dow / S&P 500 / Nasdaq in stock mode (fetched over HTTPS from Yahoo Finance), shows today's forecast with high/low in weather mode (Open-Meteo), and serves a custom web dashboard (via `ESPAsyncWebServer` + a JSON REST API, embedded HTML/CSS/JS) for Wi-Fi credentials, time zone, alarm, and OTA firmware updates.
 
 ## Commands
 

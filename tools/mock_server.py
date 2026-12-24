@@ -46,6 +46,7 @@ state = {
     "activeDays": 0x7F,
     "ssid": "SquirrelNet",
     "apMode": False,
+    "weather": {"d": "Partly sunny", "hi": 72, "lo": 55},  # the clock omits this unless it has a fresh forecast
     "log": [],
 }
 

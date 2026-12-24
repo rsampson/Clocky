@@ -27,22 +27,23 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);   // SDA conne
 #include "touch_input.h"
 
 // Counts touches since boot. Only its value modulo NUM_MODES matters: each
-// touch steps to the next mode, clock -> stocks -> sleep -> clock ...
+// touch steps to the next mode, clock -> stocks -> weather -> sleep -> clock ...
 // See currentMode() and updateOledDisplay().
 unsigned int buttonPressCounter;
-enum DisplayMode { MODE_CLOCK = 0, MODE_STOCKS = 1, MODE_SLEEP = 2, NUM_MODES = 3 };
+enum DisplayMode { MODE_CLOCK = 0, MODE_STOCKS = 1, MODE_WEATHER = 2, MODE_SLEEP = 3, NUM_MODES = 4 };
 static inline int currentMode() { return buttonPressCounter % NUM_MODES; }
 
-// Stock fetches wait until the pad has been untouched this long: the TLS
+// Stock and weather fetches wait until the pad has been untouched this long: the TLS
 // handshake has ~0.5 s stretches where even the touch Ticker can't run, long
 // enough to swallow a whole tap, so don't start one while someone is tapping
 // through the modes.
-static const uint32_t STOCK_FETCH_QUIET_MS = 3000;
-// Entering stock mode without fresh data shows a "Stocks..." placeholder (so
+static const uint32_t FETCH_QUIET_MS = 3000;
+// Entering stock or weather mode without fresh data shows a "Stocks..." or
+// "Weather..." placeholder (so
 // the touch visibly did something) for at most this long -- the quiet wait
 // plus room for the fetch -- before falling back to the plain clock face.
-static const uint32_t STOCK_PLACEHOLDER_MS = STOCK_FETCH_QUIET_MS + 7000;
-static uint32_t stockModeEnteredMs = 0;
+static const uint32_t FETCH_PLACEHOLDER_MS = FETCH_QUIET_MS + 7000;
+static uint32_t modeEnteredMs = 0;
 
 #if defined(ESP32)
 #include <WiFi.h>
@@ -85,6 +86,7 @@ CircularBuffer<float, 24> dayBuffer;
 #include "web_server.h"
 #include "clocky.h"
 #include "stocks.h"
+#include "weather.h"
 
 #include <Ticker.h>
 
@@ -227,8 +229,8 @@ void setup() {
 // Sets up font/cursor and fills buf with what the desk clock shows right now.
 // Cycles based on the current second, so day-of-week and date each get one
 // 1-second slot per 5 seconds, while the time itself (the thing you actually
-// glance at) gets 3 of the 5 slots. Shared by clock mode and by stock mode's
-// fallback when no fresh stock data is available.
+// glance at) gets 3 of the 5 slots. Shared by clock mode and by stock and
+// weather modes' fallback when they have no fresh data.
 static void prepClockFace(char *buf) {
   int hr = hour() % 12;
   if (hr == 0) hr = 12;  // convert 24h hour() to 12h display, with 0 shown as 12
@@ -296,7 +298,45 @@ static void prepStockFace(char *buf) {
   }
 }
 
-// Called twice a second from loop(). Which of the three display modes is
+// Prints text horizontally centred with its baseline at y, in the current font.
+static void printCentred(const char *text, int y) {
+  int16_t x1, y1;
+  uint16_t w, h;
+  display.getTextBounds(text, 0, y, &x1, &y1, &w, &h);
+  display.setCursor((SCREEN_WIDTH - (int)w) / 2 - x1, y);
+  display.print(text);
+}
+
+// Prints text centred on the screen, both ways, in the largest font it fits.
+static void printLargest(const char *text) {
+  static const GFXfont *const fonts[] = { &FreeSans18pt7b, &FreeSans12pt7b, &FreeSans9pt7b };
+  int16_t x1, y1;
+  uint16_t w, h;
+  display.setTextWrap(false);  // or getTextBounds() would wrap, and never report text as too wide
+  for (const GFXfont *font : fonts) {
+    display.setFont(font);
+    display.getTextBounds(text, 0, 0, &x1, &y1, &w, &h);
+    if (w <= SCREEN_WIDTH) break;
+  }
+  printCentred(text, (SCREEN_HEIGHT - (int)h) / 2 - y1);
+  display.setTextWrap(true);
+}
+
+// Weather mode's face: alternates every 3 seconds between today's forecast
+// ("Sunny") and today's high / low in degrees F ("72 / 55"), like the stock
+// indexes in stock mode. Draws everything itself.
+static void prepWeatherFace(char *buf) {
+  if (now() % 6 < 3) {
+    printLargest(forecast.text);
+  } else {
+    char temps[24];
+    snprintf(temps, sizeof(temps), "%d / %d", forecast.highF, forecast.lowF);
+    printLargest(temps);
+  }
+  buf[0] = '\0';  // nothing left for updateOledDisplay() to print
+}
+
+// Called twice a second from loop(). Which of the four display modes is
 // shown depends only on buttonPressCounter (bumped once per touch) modulo
 // NUM_MODES — there's no separate "mode" variable. See currentMode().
 void updateOledDisplay(void) {
@@ -325,20 +365,23 @@ void updateOledDisplay(void) {
   switch (currentMode()) {
     case MODE_CLOCK:               // desk-clock mode (the default at boot)
     case MODE_STOCKS:              // stock-index mode: Dow / S&P 500 / Nasdaq
+    case MODE_WEATHER:             // weather mode: today's forecast, high and low
       digitalWrite(ledPin, LOW);  // turn on the night lite
       display.stopscroll();
-      // Stock mode without fresh data: right after entering it (while the
+      // Stock or weather mode without fresh data: right after entering it (while the
       // first fetch is pending) show a placeholder, so the mode change is
       // visible at once; after that (WiFi down, fetch failed, data gone
       // stale) it behaves exactly like the desk clock until handleStocks()
-      // in loop() gets good values.
+      // or handleWeather() in loop() gets good values.
       if (currentMode() == MODE_STOCKS && stocksFresh()) {
         prepStockFace(buf);
-      } else if (currentMode() == MODE_STOCKS && currentWifiState == WIFI_STATE_CONNECTED &&
-                 millis() - stockModeEnteredMs < STOCK_PLACEHOLDER_MS) {
+      } else if (currentMode() == MODE_WEATHER && weatherFresh()) {
+        prepWeatherFace(buf);
+      } else if (currentMode() != MODE_CLOCK && currentWifiState == WIFI_STATE_CONNECTED &&
+                 millis() - modeEnteredMs < FETCH_PLACEHOLDER_MS) {
         display.setFont(&FreeSans12pt7b);
-        display.setCursor(19, 25);  // centred: the text is 90 px wide
-        sprintf(buf, "Stocks...");
+        printCentred(currentMode() == MODE_STOCKS ? "Stocks..." : "Weather...", 25);
+        buf[0] = '\0';
       } else {
         prepClockFace(buf);
       }
@@ -555,11 +598,11 @@ void loop() {
 
   // Each touch steps to the next display mode and silences a ringing alarm.
   while (touchInputTakePress()) {
-    buttonPressCounter++;        // steps to the next mode (clock/stocks/sleep); see updateOledDisplay()
-    if (currentMode() == MODE_STOCKS) stockModeEnteredMs = millis();
+    buttonPressCounter++;        // steps to the next mode (clock/stocks/weather/sleep); see updateOledDisplay()
+    modeEnteredMs = millis();
     stopAlarmTune();             // a touch silences an in-progress alarm
     buzzerTone(touchBlipHz, 30); // short beep to confirm the touch registered
-    previousTime = 0;            // redraw right away, before any (blocking) stock fetch below
+    previousTime = 0;            // redraw right away, before any (blocking) fetch below
     touchInputLogPress();        // after the beep, so logging can't delay the feedback
   }
   touchInputLogHealth();
@@ -572,8 +615,10 @@ void loop() {
   // Stock mode only: fetch/refresh the index values. Blocks for a few seconds
   // per fetch (TLS handshake), so it runs after the display update above and
   // only while the mode is actually selected, and only once the pad has been
-  // untouched for STOCK_FETCH_QUIET_MS (see there).
-  handleStocks(currentMode() == MODE_STOCKS && touchInputMsSinceLastPress() >= STOCK_FETCH_QUIET_MS);
+  // untouched for FETCH_QUIET_MS (see there). Weather mode likewise.
+  const bool padQuiet = touchInputMsSinceLastPress() >= FETCH_QUIET_MS;
+  handleStocks(currentMode() == MODE_STOCKS && padQuiet);
+  handleWeather(currentMode() == MODE_WEATHER && padQuiet);
 #if !defined(ESP32)
   //We don't need to call this explicitly on ESP32 but we do on 8266
   MDNS.update();

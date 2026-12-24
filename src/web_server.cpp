@@ -4,6 +4,7 @@
 #include "wifi_manager.h"
 #include "time_manager.h"
 #include "stocks.h"
+#include "weather.h"
 #include <ArduinoJson.h>
 #include <AsyncJson.h>
 #include <TimeLib.h>
@@ -61,6 +62,14 @@ static void handleStatus(AsyncWebServerRequest *request) {
       o["p"] = stocks[i].price;
       o["c"] = stocks[i].prevClose;
     }
+  }
+
+  // Today's forecast, likewise only while fresh. d = description, hi/lo = deg F.
+  if (weatherFresh()) {
+    JsonObject o = doc.createNestedObject("weather");
+    o["d"] = forecast.text;
+    o["hi"] = forecast.highF;
+    o["lo"] = forecast.lowF;
   }
 
   fetchDebugText();

@@ -66,6 +66,14 @@ const char INDEX_HTML[] PROGMEM = R"HTML(<!DOCTYPE html>
       <div id="stocks" class="rows"></div>
     </div>
     <div id="stocksRule" class="rule" hidden></div>
+    <div id="weatherBox" hidden>
+      <div class="lbl">Today&rsquo;s weather</div>
+      <div class="rows">
+        <div class="row"><span class="k">Forecast</span><span id="weatherText">&mdash;</span></div>
+        <div class="row"><span class="k">High / low</span><span id="weatherTemps" class="num">&mdash;</span></div>
+      </div>
+    </div>
+    <div id="weatherRule" class="rule" hidden></div>
     <div>
       <div class="lblrow"><div class="lbl">Log</div><span class="mono live">live</span></div>
       <pre id="log"></pre>
@@ -470,6 +478,7 @@ const char APP_JS[] PROGMEM = R"JS(
     $('clockSrc').textContent = s.apMode ? 'Browser (AP mode)' : 'NTP';
     $('log').textContent = s.log;
     renderStocks(s.stocks);
+    renderWeather(s.weather);
     $('wifiSsid').placeholder = s.ssid || '';
     if (s.timezoneCode) $('timezone').value = s.timezoneCode;
 
@@ -487,6 +496,15 @@ const char APP_JS[] PROGMEM = R"JS(
     apMode = s.apMode;
     if (apMode) syncBrowserTime();
     haveStatus = true;
+  }
+
+  // Like the index values below: only present while Clocky has a fresh forecast.
+  function renderWeather(w) {
+    $('weatherBox').hidden = !w;
+    $('weatherRule').hidden = !w;
+    if (!w) return;
+    $('weatherText').textContent = w.d;
+    $('weatherTemps').textContent = w.hi + '\u00B0F / ' + w.lo + '\u00B0F';
   }
 
   // Index values are only present while Clocky has fresh data, i.e. while it

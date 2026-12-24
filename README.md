@@ -14,8 +14,9 @@ A simple desk clock for the ESP8266 / ESP32 with a web interface for configurati
 - Web interface for setting the time zone, alarm, and Wi-Fi credentials.
 - Displays day of week, date, month, and 12-hour time.
 - Hourly chime and settable alarm via a piezo beeper. The alarm plays "The Sailor's Hornpipe" on a loop until the touch pad is touched (a short alternative tune can be selected at compile time with `ALARM_TUNE` in [`src/Clocky.cpp`](src/Clocky.cpp)). Alarms have per-day scheduling (e.g. weekdays only) and a "next alarm" readout on the dashboard.
-- Three display modes, stepped through with a touch pad: desk clock → stock indexes → sleep → desk clock.
+- Four display modes, stepped through with a touch pad: desk clock → stock indexes → weather → sleep → desk clock.
 - Stock-index mode that shows the current Dow, S&P 500, and Nasdaq Composite values (fetched from Yahoo Finance every 5 minutes while the mode is selected), each with an up/down marker versus the previous close. If the values can't be fetched (no Wi-Fi, no internet, the data source is down), this mode simply shows the normal clock until they can.
+- Weather mode that shows today's forecast ("Sunny", "Cloudy", "Rainy", ...) with the high and low temperature in °F, from [Open-Meteo](https://open-meteo.com/) (no account or key needed). It is fetched on entering the mode and every 30 minutes while the mode is selected. The location is looked up from your public IP address with [ip-api.com](https://ip-api.com/), so it is approximate, and a VPN can throw it off. The word describes the most severe weather expected that day, so a brief shower can make it "Rainy". Like stock mode, it shows the normal clock if the forecast can't be fetched.
 - Sleep mode that suppresses the display light and the hourly chime. The settable alarm still sounds in sleep mode (that's the point of an alarm) and is silenced with a touch.
 - OTA (over-the-air) firmware updates via the web interface.
 
@@ -38,7 +39,7 @@ A simple desk clock for the ESP8266 / ESP32 with a web interface for configurati
 | Touch pad driver   | D3 (through a 300k resistor) |
 | Status LED         | D4  |
 
-The touch pad is the only input for switching the clock between desk clock, stock-index, and sleep modes, so it is not optional. It works by wiring the conductor directly to input pin D7, and also to output pin D3 through a 300k resistor. Touching the pad adds body capacitance to the circuit, which slows the signal from the driver pin to the sensor pin — this delay is what the firmware detects to register a touch.
+The touch pad is the only input for switching the clock between desk clock, stock-index, weather, and sleep modes, so it is not optional. It works by wiring the conductor directly to input pin D7, and also to output pin D3 through a 300k resistor. Touching the pad adds body capacitance to the circuit, which slows the signal from the driver pin to the sensor pin — this delay is what the firmware detects to register a touch.
 
 The piezo is driven differentially on ESP8266: D5 always carries the inverse of D6, so connecting the piezo between D6 and D5 gives it twice the voltage swing (6.6 V peak to peak instead of 3.3 V), which makes it noticeably louder with no extra parts. A piezo wired from D6 to GND still works, just at the original volume. (ESP32 builds drive D6 only.)
 

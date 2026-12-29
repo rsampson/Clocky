@@ -11,11 +11,11 @@ A simple desk clock for the ESP8266 / ESP32 with a web interface for configurati
 - Synchronizes time over NTP and automatically corrects for daylight saving time.
 - Web interface for setting the time zone, alarm, and Wi-Fi credentials.
 - Displays day of week, date, month, and 12-hour time.
-- Hourly chime and settable alarm via a piezo beeper. The alarm plays "The Sailor's Hornpipe" on a loop until the touch pad is touched (a short alternative tune can be selected at compile time with `ALARM_TUNE` in [`src/Clocky.cpp`](src/Clocky.cpp)). Alarms have per-day scheduling (e.g. weekdays only) and a "next alarm" readout on the dashboard.
-- Four display modes, stepped through with a touch pad: desk clock → stock indexes → weather → sleep → desk clock.
+- Hourly chime and settable alarm via a piezo beeper. The alarm plays "Reveille" on a loop until the touch pad is touched ("The Sailor's Hornpipe" or a short ditty can be selected at compile time with `ALARM_TUNE` in [`src/config.h`](src/config.h)). Alarms have per-day scheduling (e.g. weekdays only) and a "next alarm" readout on the dashboard.
+- Four display modes, stepped through with a touch pad: desk clock → stock indexes → weather → sleep → desk clock. A short beep confirms each touch.
 - Stock-index mode that shows the current Dow, S&P 500, and Nasdaq Composite values (fetched from Yahoo Finance every 5 minutes while the mode is selected), each with an up/down marker versus the previous close. If the values can't be fetched (no Wi-Fi, no internet, the data source is down), this mode simply shows the normal clock until they can.
 - Weather mode that shows today's forecast ("Sunny", "Cloudy", "Rainy", ...) with the high and low temperature in °F, from [Open-Meteo](https://open-meteo.com/) (no account or key needed). It is fetched on entering the mode and every 30 minutes while the mode is selected. The location is looked up from your public IP address with [ip-api.com](https://ip-api.com/), so it is approximate, and a VPN can throw it off. The word describes the most severe weather expected that day, so a brief shower can make it "Rainy". Like stock mode, it shows the normal clock if the forecast can't be fetched.
-- Sleep mode that suppresses the display light and the hourly chime. The settable alarm still sounds in sleep mode (that's the point of an alarm) and is silenced with a touch.
+- Sleep mode that suppresses the display light and the hourly chime. The settable alarm still sounds in sleep mode (that's the point of an alarm) and is silenced with a touch. A small "breathing" dot in the centre of the screen shows the clock is still running.
 - OTA (over-the-air) firmware updates via the web interface.
 
 > [!CAUTION]
@@ -56,8 +56,8 @@ pio device monitor            # serial monitor (115200 baud)
 ## Getting Started
 
 1. Flash the firmware as above.
-2. On first boot, the clock starts its own access point. Connect to it and open `192.168.4.1` in a browser.
-3. Enter your Wi-Fi router's SSID and password to join the clock to your LAN.
+2. On first boot there are no Wi-Fi settings, so after about 45 seconds the clock starts its own open access point, `clocky`, and shows `192.168.4.1` on its screen. Connect to it and open that address in a browser.
+3. On the Setup tab, enter your Wi-Fi router's SSID and password to join the clock to your LAN. Enter both every time you save: the fields don't keep the old values, and a blank password is saved as blank (a blank SSID is rejected).
 4. Once connected, the clock is reachable at `clocky.local` (mDNS) or the IP assigned by your router.
 5. Use the web interface to set the time zone, configure the alarm, and perform OTA firmware updates (no serial connection needed after this point).
 
@@ -72,18 +72,24 @@ pio device monitor            # serial monitor (115200 baud)
 ```
 platformio.ini    Board configuration and library dependencies
 src/
-  config.h         Hardware constants: pins, display size, tones, touch sensitivity
-  Clocky.cpp        Entry point (setup/loop)
-  wifi_manager.*     Wi-Fi connection state machine / AP fallback
-  time_manager.*      NTP sync and time zone handling
-  web_server.*          AsyncWebServer instance, routes, and JSON REST API
-  web_assets.*            Embedded HTML/CSS/JS for the web dashboard
-  debug.cpp                  Debug log telemetry
+  config.h          Hardware constants: pins, display size, tones, alarm tune
+  Clocky.cpp        Entry point (setup/loop), display, chime and alarm
+  wifi_manager.*    Wi-Fi connection state machine / AP fallback
+  time_manager.*    NTP sync and time zone handling
+  touch_input.*     Touch pad sampling and press handling
+  stocks.*          Stock-index data
+  weather.*         Weather forecast data
+  web_server.*      AsyncWebServer instance, routes, and JSON REST API
+  web_assets.*      Embedded HTML/CSS/JS for the web dashboard
+  debug.cpp         Debug log telemetry
+lib/TouchPad/       Reusable touch pad library
+tools/              Dashboard mock server and touch pad tuning tools
+hardware/           KiCad PCB, fabrication files, and printable enclosure
 ```
 
 ## Notes
 
-- Confirm the board setting in [`src/config.h`](src/config.h) matches your actual hardware (ESP32 vs. ESP8266) — a mismatch will cause unpredictable behavior.
+- [`platformio.ini`](platformio.ini) only defines ESP8266 environments. The source has ESP32 branches, but building for ESP32 means adding an environment yourself.
 - The default hostname is `clocky`; this can be changed in [`src/config.h`](src/config.h).
 
 ## License

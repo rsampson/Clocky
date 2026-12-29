@@ -572,7 +572,7 @@ const char APP_JS[] PROGMEM = R"JS(
 
   $('saveWifi').addEventListener('click', () => {
     post('/api/wifi', { ssid: $('wifiSsid').value, pass: $('wifiPass').value })
-      .then(() => flash('wifiStatus', 'Saved'));
+      .then((r) => flash('wifiStatus', r.ok ? 'Saved' : 'Not saved: enter a network name'));
   });
 
   $('timezone').addEventListener('change', (e) => {

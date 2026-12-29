@@ -352,8 +352,7 @@ void updateOledDisplay(void) {
   // 192.168.4.1 configured in wifi_manager.cpp's setUpAP().
   if (currentWifiState == WIFI_STATE_AP_MODE) {
     display.setFont(&FreeSans12pt7b);
-    display.setCursor(0, 40);
-    display.print(WiFi.softAPIP().toString());
+    printCentred(WiFi.softAPIP().toString().c_str(), 25);
     display.display();
     return;
   }
@@ -392,8 +391,17 @@ void updateOledDisplay(void) {
       // (it's silenced by a touch, which steps on to desk-clock mode). The
       // hourly chime is already prevented from ringing in sleep mode by the
       // currentMode() != MODE_SLEEP guard in runAlarm().
-      // One centre pixel, a second on and a second off, as an "I'm still alive" indicator.
-      if (second() % 2 == 0) display.drawPixel(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, SSD1306_WHITE);
+      // A "breathing" dot in the centre as an "I'm still alive" indicator: blank,
+      // single pixel, 2x2 square, single pixel, one second each.
+      switch (second() % 4) {
+        case 1:
+        case 3:
+          display.drawPixel(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, SSD1306_WHITE);
+          break;
+        case 2:
+          display.fillRect(SCREEN_WIDTH / 2 - 1, SCREEN_HEIGHT / 2 - 1, 2, 2, SSD1306_WHITE);
+          break;
+      }
       buf[0] = '\0';  // nothing left to print
       break;
   }
@@ -411,26 +419,48 @@ struct Note {
   uint8_t beats;  // how many ALARM_BEAT_MS until the next note starts
 };
 
-// Which tune the alarm plays — a compile-time choice:
-//   0 = a short original ditty
-//   1 = "The Sailor's Hornpipe" (traditional; a.k.a. the College Hornpipe) (default)
-// Change the default here, or override it without editing this file by adding
-// `-D ALARM_TUNE=0` to build_flags in platformio.ini.
-#ifndef ALARM_TUNE
-#define ALARM_TUNE 1
-#endif
-
-// Note frequencies (equal temperament; S = sharp): exactly the one octave the
-// piezo responds to, BEEPER_MIN_HZ..BEEPER_MAX_HZ (1500-3000 Hz) in config.h.
-// A tune wider than an octave can't simply be transposed into it, so each tune
-// is transposed to the key that needs the fewest octave jumps, then any note
-// still outside is moved by an octave.
+// Note frequencies (equal temperament; S = sharp). All must lie within
+// BEEPER_MIN_HZ..BEEPER_MAX_HZ in config.h. The ditty and hornpipe are wider
+// than an octave, so each is transposed to the key that needs the fewest octave
+// jumps, then any note still outside G6..G7 is moved by an octave.
+// ALARM_TUNE (config.h) picks the tune.
 enum : uint16_t {
-  N_G6 = 1568, N_GS6 = 1661, N_A6 = 1760, N_AS6 = 1865, N_B6 = 1976, N_C7 = 2093,
+  N_F6 = 1397, N_G6 = 1568, N_GS6 = 1661, N_A6 = 1760, N_AS6 = 1865, N_B6 = 1976, N_C7 = 2093,
   N_CS7 = 2217, N_D7 = 2349, N_DS7 = 2489, N_E7 = 2637, N_F7 = 2794, N_FS7 = 2960
 };
 
-#if ALARM_TUNE == 1
+#if ALARM_TUNE == 2
+// "Reveille" (US bugle call) in B-flat, which puts its home note (1865 Hz) by
+// the piezo's resonance. One table row per 2/4 bar; a beat is a sixteenth note.
+static const uint16_t ALARM_BEAT_MS = 125;
+static constexpr Note alarmTune[] = {
+  { N_F6, 2 },  // pickup
+  { N_AS6, 2 }, { N_D7, 1 }, { N_AS6, 1 }, { N_F6, 2 }, { N_D7, 2 },  // 1
+  { N_AS6, 2 }, { N_D7, 1 }, { N_AS6, 1 }, { N_F6, 2 }, { N_D7, 2 },  // 2
+  { N_AS6, 2 }, { N_D7, 1 }, { N_AS6, 1 }, { N_F6, 2 }, { N_AS6, 2 },  // 3
+  { N_D7, 4 }, { N_AS6, 2 }, { N_F6, 2 },  // 4
+  { N_AS6, 2 }, { N_D7, 1 }, { N_AS6, 1 }, { N_F6, 2 }, { N_D7, 2 },  // 5
+  { N_AS6, 2 }, { N_D7, 1 }, { N_AS6, 1 }, { N_F6, 2 }, { N_D7, 2 },  // 6
+  { N_AS6, 2 }, { N_D7, 1 }, { N_AS6, 1 }, { N_F6, 2 }, { N_F6, 2 },  // 7
+  { N_AS6, 6 }, { N_D7, 2 },  // 8
+  { N_D7, 2 }, { N_D7, 2 }, { N_D7, 2 }, { N_D7, 2 },  // 9
+  { N_F7, 4 }, { N_D7, 2 }, { N_AS6, 2 },  // 10
+  { N_D7, 2 }, { N_AS6, 2 }, { N_D7, 2 }, { N_AS6, 2 },  // 11
+  { N_D7, 4 }, { N_AS6, 2 }, { N_D7, 2 },  // 12
+  { N_D7, 2 }, { N_D7, 2 }, { N_D7, 2 }, { N_D7, 2 },  // 13
+  { N_F7, 4 }, { N_D7, 2 }, { N_AS6, 2 },  // 14
+  { N_D7, 2 }, { N_AS6, 2 }, { N_F6, 2 }, { N_F6, 2 },  // 15
+  { N_AS6, 6 }, { N_F6, 2 },  // 16
+  { N_AS6, 2 }, { N_D7, 1 }, { N_AS6, 1 }, { N_F6, 2 }, { N_D7, 2 },  // 17
+  { N_AS6, 2 }, { N_D7, 1 }, { N_AS6, 1 }, { N_F6, 2 }, { N_D7, 2 },  // 18
+  { N_AS6, 2 }, { N_D7, 1 }, { N_AS6, 1 }, { N_F6, 2 }, { N_AS6, 2 },  // 19
+  { N_D7, 4 }, { N_AS6, 2 }, { N_F6, 2 },  // 20
+  { N_AS6, 2 }, { N_D7, 1 }, { N_AS6, 1 }, { N_F6, 2 }, { N_D7, 2 },  // 21
+  { N_AS6, 2 }, { N_D7, 1 }, { N_AS6, 1 }, { N_F6, 2 }, { N_D7, 2 },  // 22
+  { N_AS6, 2 }, { N_D7, 1 }, { N_AS6, 1 }, { N_F6, 2 }, { N_F6, 2 },  // 23
+  { N_AS6, 6 }, { 0, 8 },  // 24
+};
+#elif ALARM_TUNE == 1
 // The Sailor's Hornpipe, transposed from G up to C# (the key that needs the
 // fewest octave jumps: 16 of 107 intervals change). One table row per bar; a
 // beat is an eighth note. Both 8-bar parts are played once each
@@ -459,7 +489,7 @@ static constexpr Note alarmTune[] = {
   { N_F7, 2 }, { N_CS7, 2 }, { N_CS7, 2 },
   { 0, 6 },
 };
-#else
+#elif ALARM_TUNE == 0
 // The original ditty, transposed from G to A: four short phrases, then a pause.
 static const uint16_t ALARM_BEAT_MS = 170;
 static constexpr Note alarmTune[] = {
@@ -468,6 +498,8 @@ static constexpr Note alarmTune[] = {
   { N_E7, 1 }, { N_A6, 1 }, { N_CS7, 1 }, { N_E7, 2 }, { N_CS7, 1 }, { N_FS7, 3 }, { 0, 1 },
   { N_E7, 1 }, { N_CS7, 1 }, { N_B6, 1 }, { N_A6, 2 }, { N_GS6, 1 }, { N_A6, 3 }, { 0, 5 },
 };
+#else
+#error "ALARM_TUNE must be 0, 1 or 2 (see config.h)"
 #endif
 static const uint8_t ALARM_TUNE_LEN = sizeof(alarmTune) / sizeof(alarmTune[0]);
 
@@ -596,7 +628,7 @@ void loop() {
     buttonPressCounter++;        // steps to the next mode (clock/stocks/weather/sleep); see updateOledDisplay()
     modeEnteredMs = millis();
     stopAlarmTune();             // a touch silences an in-progress alarm
-    buzzerTone(touchBlipHz, 30); // short beep to confirm the touch registered
+    buzzerTone(touchBlipHz, 7);  // short beep to confirm the touch registered
     previousTime = 0;            // redraw right away, before any (blocking) fetch below
     touchInputLogPress();        // after the beep, so logging can't delay the feedback
   }

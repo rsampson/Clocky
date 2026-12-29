@@ -20,7 +20,7 @@ Module notes live next to the code: `src/CLAUDE.md` (firmware modules, saved set
 
 ## Hardware testing rules
 
-- Clocky's piezo resonates around 3 kHz; keep alarm tunes within `BEEPER_MIN_HZ`–`BEEPER_MAX_HZ` (1500–3000 Hz, in `src/config.h`).
+- Clocky's piezo resonates around 1.9 kHz; keep alarm tunes within `BEEPER_MIN_HZ`–`BEEPER_MAX_HZ` (1350–3000 Hz, in `src/config.h`).
 
 ## Repository layout note
 

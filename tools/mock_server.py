@@ -107,7 +107,9 @@ class Handler(BaseHTTPRequestHandler):
                 "disabled" if state["disabled"] else "active",
                 state["runHour"], state["runMinute"]))
         elif p == "/api/wifi":
-            state["ssid"] = body.get("ssid") or state["ssid"]
+            if not body.get("ssid"):
+                return self._send(400, "text/plain", "network name is empty")
+            state["ssid"] = body["ssid"]
             web_print("Saved WiFi credentials for %s" % state["ssid"])
         elif p == "/api/timezone":
             state["timezoneCode"] = body.get("tz", "UTC")

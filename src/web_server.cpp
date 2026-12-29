@@ -115,7 +115,14 @@ static void handleSchedule(AsyncWebServerRequest *request, JsonVariant &json) {
 // picks them up and attempts a fresh connection on its own.
 static void handleWifi(AsyncWebServerRequest *request, JsonVariant &json) {
   JsonObject body = json.as<JsonObject>();
-  stored_ssid = body["ssid"] | stored_ssid;
+  // An empty name would overwrite the saved credentials and strand the clock
+  // in AP mode, so reject it and change nothing.
+  const char *ssid = body["ssid"] | "";
+  if (ssid[0] == '\0') {
+    request->send(400, "text/plain", "network name is empty");
+    return;
+  }
+  stored_ssid = ssid;
   stored_pass = body["pass"] | stored_pass;
   preferences.putString("ssid", stored_ssid);
   preferences.putString("pass", stored_pass);
